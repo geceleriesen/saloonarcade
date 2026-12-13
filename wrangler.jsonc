@@ -2,7 +2,7 @@
   "name": "gamesaloon",
   "compatibility_date": "2026-12-12",
   "workers_dev": false,
-  "assets": { "directory": "." },
+  "assets": { "directory": "./public" },
   "routes": [
     { "pattern": "geceleriesen.com/*", "zone_name": "geceleriesen.com" },
     { "pattern": "www.geceleriesen.com/*", "zone_name": "geceleriesen.com" }
