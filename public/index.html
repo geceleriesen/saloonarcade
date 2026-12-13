@@ -1,574 +1,164 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>geceleriesen.com // Retro Arcade Saloon</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-    :root { --pink: #ff2a85; --cyan: #00f0ff; --amber: #ffb000; --green: #39ff14; --bg: #07060d; }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-    body {
-      background-color: var(--bg);
-      background-image: radial-gradient(circle at 50% 0%, #1d1538 0%, transparent 65%), radial-gradient(#241c3d 1.5px, transparent 1.5px);
-      background-size: 100% 100%, 32px 32px;
-      color: #fff; font-family: 'Press Start 2P', monospace; min-height: 100vh;
-      display: flex; align-items: center; justify-content: center; padding: 12px;
-    }
-    .cabinet {
-      width: 100%; max-width: 940px;
-      background: linear-gradient(180deg, #1d1833 0%, #0e0c18 100%);
-      border-left: 6px solid var(--pink); border-right: 6px solid var(--cyan);
-      border-top: 6px solid #352c59; border-bottom: 12px solid #050408;
-      border-radius: 22px 22px 12px 12px;
-      box-shadow: -16px 0 45px rgba(255, 42, 133, 0.25), 16px 0 45px rgba(0, 240, 255, 0.25), 0 30px 80px rgba(0, 0, 0, 0.95);
-      overflow: hidden;
-    }
-    .marquee {
-      background: linear-gradient(180deg, #7a1050 0%, #2a0724 100%);
-      border-bottom: 4px solid #07060c; padding: 14px 16px; text-align: center;
-      box-shadow: inset 0 0 30px rgba(255, 42, 133, 0.6);
-    }
-    .marquee-title {
-      font-size: clamp(13px, 2.6vw, 22px); color: #fff;
-      text-shadow: 0 0 12px var(--pink), 0 0 24px var(--pink), 0 3px 0 #1f0518;
-      letter-spacing: 3px; margin-bottom: 10px;
-    }
-    .system-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; font-size: clamp(8px, 1.2vw, 9.5px); }
-    .sys-pill {
-      padding: 5px 9px; border-radius: 4px; background: rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 176, 0, 0.35); color: var(--amber); cursor: pointer; transition: 0.12s;
-    }
-    .sys-pill:hover, .sys-pill.active { background: var(--amber); color: #000; box-shadow: 0 0 12px rgba(255, 176, 0, 0.7); }
-    .bezel { background: #0a0a10; padding: clamp(10px, 2vw, 20px); display: flex; flex-direction: column; gap: 10px; }
-    .crt {
-      position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 64vh; background: #040409;
-      border: 8px solid #1f1f2e; border-radius: 26px; overflow: hidden;
-      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.98), 0 0 0 2px #07070c;
-      margin: 0 auto;
-    }
-    .crt:fullscreen { max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; }
-    .crt-overlay {
-      pointer-events: none; position: absolute; inset: 0; z-index: 30;
-      background: radial-gradient(circle at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.6) 100%), linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
-      background-size: 100% 100%, 100% 3px;
-    }
-    #game, #arcade-canvas { width: 100%; height: 100%; position: relative; z-index: 10; }
-    #arcade-canvas { display: none; background: #05040d; object-fit: contain; }
-    #menu-screen {
-      position: absolute; inset: 0; z-index: 20; overflow-y: auto;
-      background: radial-gradient(circle at center, #1b143b 0%, #07060f 100%);
-      display: flex; flex-direction: column; align-items: center; justify-content: safe center;
-      text-align: center; padding: 16px; gap: 11px;
-    }
-    #menu-screen.hidden { display: none; }
-    .coin-blink {
-      font-size: 9px; color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.45);
-      padding: 5px 14px; border-radius: 999px; animation: blink 1.2s infinite;
-    }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    @media (prefers-reduced-motion: reduce) { .coin-blink { animation: none; } }
-    .menu-title { font-size: clamp(11px, 2vw, 15px); color: var(--amber); line-height: 1.5; }
-    .game-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; width: 100%; max-width: 680px; }
-    .cab-card {
-      font-family: 'Press Start 2P', monospace; background: rgba(255, 255, 255, 0.04);
-      border: 2px solid #2f2a4d; border-radius: 10px; padding: 11px 9px; color: #fff;
-      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: 0.12s;
-    }
-    .cab-card:hover, .cab-card:focus-visible { border-color: var(--cyan); background: rgba(0, 240, 255, 0.08); transform: translateY(-2px); outline: none; }
-    .cab-card.featured { border-color: var(--pink); background: rgba(255, 42, 133, 0.12); }
-    .cab-card.p2 { border-color: var(--cyan); background: rgba(0, 240, 255, 0.09); }
-    .cab-card span.tag { font-size: 7px; padding: 3px 7px; border-radius: 4px; background: var(--pink); color: #fff; }
-    .cab-card.p2 span.tag { background: var(--cyan); color: #000; }
-    .cab-card span.name { font-size: 9px; line-height: 1.35; color: #fff; }
-    .cab-card span.sub { font-size: 6.8px; color: #94a3b8; line-height: 1.4; }
-    .upload-hero {
-      font-family: 'Press Start 2P', monospace; font-size: clamp(8.5px, 1.3vw, 10.5px);
-      padding: 12px 18px; border-radius: 8px; background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
-      box-shadow: 0 5px 0 #082f49; color: #fff; cursor: pointer; display: inline-block; line-height: 1.5;
-    }
-    .upload-hero:active { transform: translateY(3px); }
-    .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 9px; color: #8b8ba8; padding: 0 6px; }
-    .status-bar b { color: var(--green); font-weight: normal; }
-    .deck {
-      background: linear-gradient(180deg, #1b182b 0%, #0e0c16 100%); border-top: 3px solid #2e2847;
-      padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
-    }
-    .dpad { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(2, 34px); gap: 4px; }
-    .dpad button {
-      font-family: 'Press Start 2P', monospace; font-size: 10px; background: #25213b;
-      border: 1px solid #443d6b; border-radius: 5px; color: #fff; cursor: pointer; touch-action: none;
-    }
-    .dpad button:active { background: var(--pink); }
-    .deck-mid { display: flex; flex-wrap: wrap; gap: 8px; }
-    .deck-btn {
-      font-family: 'Press Start 2P', monospace; font-size: 8.5px; padding: 10px 12px;
-      border-radius: 6px; border: 1px solid #3c355c; background: #221e36; color: #fff; cursor: pointer;
-    }
-    .deck-btn:hover { border-color: var(--amber); color: var(--amber); }
-    .action-btns { display: flex; align-items: center; gap: 10px; }
-    .push-btn {
-      width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer; touch-action: none;
-      font-family: 'Press Start 2P', monospace; font-size: 8px; color: #000; box-shadow: 0 4px 0 #07060c;
-    }
-    .push-btn:active { transform: translateY(3px); }
-    .b-yellow { background: #facc15; }
-    .b-pink { background: #ff2a85; color: #fff; }
-    .b-cyan { background: #00f0ff; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>geceleriesen.com - Retro Oyun Salonu</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { width: 100%; height: 100%; background: #0b0d13; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+        #lobby { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; padding: 36px 20px; overflow-y: auto; }
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 2rem; letter-spacing: 2px; color: #38bdf8; text-transform: uppercase; }
+        .header p { color: #94a3b8; margin-top: 6px; font-size: 0.95rem; }
+        .upload-box { width: 100%; max-width: 1000px; background: #111622; border: 2px dashed #334155; border-radius: 14px; padding: 22px; text-align: center; margin-bottom: 28px; transition: 0.2s; }
+        .upload-box.dragover, .upload-box:hover { border-color: #38bdf8; background: #161e2e; }
+        .upload-controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-top: 12px; }
+        select, .file-btn { background: #1e293b; color: #f8fafc; border: 1px solid #475569; padding: 9px 14px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
+        .file-btn { background: #0284c7; border-color: #0284c7; font-weight: 600; }
+        .file-btn:hover { background: #0ea5e9; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; width: 100%; max-width: 1000px; }
+        .card { background: #151923; border: 1px solid #262d3d; border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; justify-content: space-between; }
+        .card:hover { border-color: #38bdf8; transform: translateY(-3px); }
+        .badge { display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(56, 189, 248, 0.12); color: #38bdf8; margin-bottom: 12px; }
+        .title { font-size: 1.15rem; font-weight: 600; color: #f8fafc; margin-bottom: 14px; }
+        .play-btn { background: #0284c7; color: #fff; text-align: center; padding: 10px; border-radius: 8px; font-weight: 600; }
+        #player-wrap { display: none; width: 100vw; height: 100vh; position: relative; background: #000; }
+        #game { width: 100%; height: 100%; }
+        #top-bar { position: fixed; top: 12px; left: 12px; z-index: 9999; display: flex; gap: 8px; }
+        .hud-btn { background: rgba(15, 23, 42, 0.85); color: #f8fafc; border: 1px solid #334155; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 600; }
+        .hud-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+    </style>
 </head>
 <body>
-  <div class="cabinet">
-    <div class="marquee">
-      <div class="marquee-title">RETRO ARCADE &bull; GECELERIESEN.COM</div>
-      <div class="system-strip" id="system-strip">
-        <span class="sys-pill active" data-core="auto">AUTO-DETECT</span>
-        <span class="sys-pill" data-core="vice_x64">C64 (FAST)</span>
-        <span class="sys-pill" data-core="vice_x64sc">C64 (EXACT)</span>
-        <span class="sys-pill" data-core="fbneo">ARCADE (FBNEO)</span>
-        <span class="sys-pill" data-core="mame2003_plus">MAME 2003</span>
-        <span class="sys-pill" data-core="nes">NES</span>
-        <span class="sys-pill" data-core="snes">SNES</span>
-        <span class="sys-pill" data-core="segaMD">GENESIS</span>
-      </div>
-    </div>
-    <div class="bezel">
-      <div class="crt" id="monitor">
-        <div class="crt-overlay"></div>
-        <div id="menu-screen">
-          <div class="coin-blink">INSERT COIN &bull; FREE PLAY</div>
-          <div class="menu-title">OYUN SEÇ VEYA KENDİ ROM'UNU YÜKLE</div>
-          <div class="game-grid">
-            <button class="cab-card featured" type="button" onclick="bootFinalFightC64()">
-              <span class="tag">C64 DISK 1</span>
-              <span class="name">FINAL FIGHT (C64)</span>
-              <span class="sub">D64 EXTRACT + WARP BOOT</span>
-            </button>
-            <button class="cab-card p2" type="button" onclick="startBuiltIn('fighter2p')">
-              <span class="tag">2P LOCAL VS</span>
-              <span class="name">STREET BRAWLER 2P</span>
-              <span class="sub">P1:WASD+F/G/H | P2:OKLAR+Z/X/SPACE</span>
-            </button>
-            <button class="cab-card" type="button" onclick="startBuiltIn('fighter1p')">
-              <span class="tag">1P VS CPU</span>
-              <span class="name">STREET BRAWLER 1P</span>
-              <span class="sub">OKLAR + Z/X/SPACE</span>
-            </button>
-            <button class="cab-card" type="button" onclick="startBuiltIn('breaker')">
-              <span class="tag">INSTANT</span>
-              <span class="name">NEON BREAKER</span>
-              <span class="sub">SOL / SAĞ OK</span>
-            </button>
-          </div>
-          <label class="upload-hero" for="rom-input">
-            + KENDİ OYUNUNU YÜKLE (.ZIP / .NES / .SFC / .MD / .D64)
-            <input id="rom-input" type="file" accept=".zip,.d64,.t64,.prg,.crt,.nes,.sfc,.smc,.md,.gen,.bin,.a26" style="display:none" />
-          </label>
+    <div id="lobby">
+        <div class="header">
+            <h1>geceleriesen.com</h1>
+            <p>Kütüphaneden bir oyun seçin veya kendi ROM / disk dosyanızı yükleyip anında oynayın</p>
         </div>
-        <canvas id="arcade-canvas" width="640" height="480"></canvas>
+
+        <div class="upload-box" id="drop-zone">
+            <strong>Kendi Oyununu Yükle ve Oyna</strong>
+            <p style="font-size:0.85rem;color:#94a3b8;margin-top:4px;">Desteklenenler: C64 (.d64, .t64, .prg, .crt), Arcade (.zip), NES (.nes), SNES (.sfc), Sega (.gen), Atari (.a26)</p>
+            <div class="upload-controls">
+                <select id="core-select">
+                    <option value="auto">Sistem: Otomatik Algıla</option>
+                    <option value="vice_x64sc">Commodore 64 (VICE)</option>
+                    <option value="mame2003_plus">Arcade (MAME 2003+)</option>
+                    <option value="fbneo">Arcade (FinalBurn Neo)</option>
+                    <option value="fceumm">NES</option>
+                    <option value="snes9x">Super Nintendo (SNES)</option>
+                    <option value="genesis_plus_gx">Sega Mega Drive</option>
+                    <option value="stella2014">Atari 2600</option>
+                </select>
+                <label class="file-btn">
+                    Dosya Seç veya Sürükle
+                    <input type="file" id="rom-input" hidden accept=".zip,.d64,.t64,.prg,.crt,.tap,.nes,.sfc,.smc,.gen,.md,.a26">
+                </label>
+            </div>
+        </div>
+
+        <div class="grid" id="game-grid"></div>
+    </div>
+
+    <div id="player-wrap">
+        <div id="top-bar">
+            <button class="hud-btn" onclick="location.href='/'">← Oyun Salonu</button>
+            <button class="hud-btn" id="switch-core-btn" style="display:none;" onclick="switchCore()">Core Değiştir (MAME / FBNeo)</button>
+        </div>
         <div id="game"></div>
-      </div>
-      <div class="status-bar">
-        <span>SİSTEM: <b id="st-sys">HAZIR</b></span>
-        <span>OYUN: <b id="st-game">SEÇİM BEKLENİYOR</b></span>
-      </div>
     </div>
-    <div class="deck">
-      <div class="dpad">
-        <div></div>
-        <button type="button" data-k="ArrowUp:38" aria-label="Yukarı">&#9650;</button>
-        <div></div>
-        <button type="button" data-k="ArrowLeft:37" aria-label="Sol">&#9664;</button>
-        <button type="button" data-k="ArrowDown:40" aria-label="Aşağı">&#9660;</button>
-        <button type="button" data-k="ArrowRight:39" aria-label="Sağ">&#9654;</button>
-      </div>
-      <div class="deck-mid">
-        <label class="deck-btn" for="rom-input-deck" style="cursor:pointer;">
-          + OYUN YÜKLE
-          <input id="rom-input-deck" type="file" accept=".zip,.d64,.t64,.prg,.crt,.nes,.sfc,.smc,.md,.gen,.bin,.a26" style="display:none" />
-        </label>
-        <button class="deck-btn" type="button" id="sound-btn" onclick="toggleMute()">SES: AÇIK</button>
-        <button class="deck-btn" type="button" onclick="toggleFullscreen()">TAM EKRAN</button>
-        <button class="deck-btn" type="button" onclick="location.reload()">ANA MENÜ</button>
-      </div>
-      <div class="action-btns">
-        <button class="push-btn b-yellow" type="button" title="Z" data-k="KeyZ:90">Z</button>
-        <button class="push-btn b-pink" type="button" title="X" data-k="KeyX:88">X</button>
-        <button class="push-btn b-cyan" type="button" title="Space" data-k="Space:32">S</button>
-      </div>
-    </div>
-  </div>
 
-  <script>
-    const EJS_CDN = 'https://cdn.emulatorjs.org/stable/data/';
-    let selectedCore = 'auto', muted = false, activeLoop = null, audioCtx = null, running = false;
-    const keys = {};
-    const GAME_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
-
-    window.addEventListener('keydown', e => {
-      keys[e.code] = true;
-      if (running && GAME_KEYS.includes(e.code)) e.preventDefault();
-    });
-    window.addEventListener('keyup', e => { keys[e.code] = false; });
-    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-
-    function simKey(code, keyCode, down) {
-      keys[code] = down;
-      const target = document.querySelector('#game canvas');
-      if (!target) return;
-      if (down && target.focus) target.focus();
-      const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code;
-      target.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
-        key, code, keyCode, which: keyCode, bubbles: true
-      }));
-    }
-
-    // Dokunmatik + fare: pointer events
-    document.querySelectorAll('[data-k]').forEach(btn => {
-      const [code, kc] = btn.dataset.k.split(':');
-      const down = e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} simKey(code, +kc, true); };
-      const up = e => { e.preventDefault(); simKey(code, +kc, false); };
-      btn.addEventListener('pointerdown', down);
-      btn.addEventListener('pointerup', up);
-      btn.addEventListener('pointercancel', up);
-      btn.addEventListener('contextmenu', e => e.preventDefault());
-    });
-
-    function beep(freq, dur = 0.08, type = 'square', vol = 0.06) {
-      if (muted) return;
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(); osc.stop(audioCtx.currentTime + dur);
-      } catch (e) {}
-    }
-
-    function toggleMute() {
-      muted = !muted;
-      document.getElementById('sound-btn').textContent = muted ? 'SES: KAPALI' : 'SES: AÇIK';
-      // Emülatör sesi (EmulatorJS) varsa onu da sustur
-      try { if (window.EJS_emulator && EJS_emulator.setVolume) EJS_emulator.setVolume(muted ? 0 : 1); } catch (e) {}
-    }
-
-    function toggleFullscreen() {
-      const el = document.getElementById('monitor');
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-    }
-
-    document.querySelectorAll('.sys-pill').forEach(pill => {
-      pill.addEventListener('click', () => {
-        document.querySelectorAll('.sys-pill').forEach(p => p.classList.remove('active'));
-        pill.classList.add('active');
-        selectedCore = pill.dataset.core;
-        document.getElementById('st-sys').textContent = pill.textContent;
-        beep(520, 0.05);
-      });
-    });
-
-    function detectSystem(ext, insideZip) {
-      ext = ext.toLowerCase();
-      if (ext === 'nes') return 'nes';
-      if (['sfc', 'smc'].includes(ext)) return 'snes';
-      if (ext === 'md' || ext === 'gen') return 'segaMD';
-      if (ext === 'bin' && !insideZip) return 'segaMD';
-      if (ext === 'a26') return 'atari2600';
-      if (['d64', 't64', 'prg', 'crt', 'g64'].includes(ext)) return 'vice_x64';
-      return null;
-    }
-
-    function mountEmulator(gameUrl, gameName, core) {
-      if (activeLoop) { cancelAnimationFrame(activeLoop); activeLoop = null; }
-      running = true;
-      document.getElementById('menu-screen').classList.add('hidden');
-      document.getElementById('arcade-canvas').style.display = 'none';
-      document.getElementById('st-sys').textContent = core.toUpperCase();
-      document.getElementById('st-game').textContent = gameName.toUpperCase();
-
-      window.EJS_player = '#game';
-      window.EJS_core = core;
-      window.EJS_gameName = gameName;
-      window.EJS_gameUrl = gameUrl;
-      window.EJS_pathtodata = EJS_CDN;
-      window.EJS_startOnLoaded = true;
-      window.EJS_threads = false;
-      window.EJS_fastForwardRatio = 10;
-
-      if (core === 'vice_x64' || core === 'vice_x64sc') {
-        window.EJS_defaultOptions = {
-          'vice_autostart': 'enabled',
-          'vice_autoloadwarp': 'enabled',      // sadece yükleme sırasında hızlandırır
-          'vice_warp_mode': 'disabled',          // kalıcı warp oyunu aşırı hızlandırırdı
-          'vice_drive_true_emulation': 'disabled', // hızlı yükleyiciler (fast loader) için gerekli
-          'vice_joyport': '2'
-        };
-      }
-
-      const s = document.createElement('script');
-      s.src = EJS_CDN + 'loader.js';
-      s.async = true;
-      s.onload = () => {
-        setTimeout(() => {
-          const canvas = document.querySelector('#game canvas');
-          if (canvas) { canvas.setAttribute('tabindex', '0'); canvas.focus(); }
-        }, 1500);
-      };
-      s.onerror = () => { document.getElementById('st-game').textContent = 'EMÜLATÖR YÜKLENEMEDİ'; };
-      document.body.appendChild(s);
-    }
-
-    async function bootFinalFightC64() {
-      beep(660, 0.12);
-      document.getElementById('st-game').textContent = 'DISK 1 ÇIKARILIYOR...';
-      try {
-        const res = await fetch('FINFIGHT_02735_01.zip');
-        if (!res.ok) throw new Error('zip bulunamadı');
-        const zip = await JSZip.loadAsync(await res.arrayBuffer());
-        const d64Entries = Object.values(zip.files)
-          .filter(f => !f.dir && /\.(d64|t64|prg|crt)$/i.test(f.name))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        if (d64Entries.length > 0) {
-          const first = d64Entries[0];
-          const bytes = await first.async('uint8array');
-          const cleanName = first.name.split('/').pop();
-          const fileObj = new File([bytes], cleanName);
-          const core = (selectedCore === 'vice_x64sc') ? 'vice_x64sc' : 'vice_x64';
-          mountEmulator(URL.createObjectURL(fileObj), cleanName, core);
-          return;
-        }
-      } catch (e) {}
-      mountEmulator('FINFIGHT_02735_01.zip', 'FINFIGHT_02735_01.zip', 'vice_x64');
-    }
-
-    async function loadUserRom(file) {
-      beep(660, 0.12);
-      const ext = file.name.split('.').pop().toLowerCase();
-      let gameUrl = URL.createObjectURL(file), gameName = file.name;
-      let core = selectedCore === 'auto' ? detectSystem(ext, false) : selectedCore;
-
-      if (ext === 'zip' && window.JSZip && selectedCore === 'auto') {
-        try {
-          const zip = await JSZip.loadAsync(await file.arrayBuffer());
-          const entries = Object.values(zip.files).filter(f => !f.dir).sort((a, b) => a.name.localeCompare(b.name));
-          for (const entry of entries) {
-            const innerExt = entry.name.split('.').pop().toLowerCase();
-            const found = detectSystem(innerExt, true);
-            if (found) {
-              const bytes = await entry.async('uint8array');
-              const cleanName = entry.name.split('/').pop();
-              gameUrl = URL.createObjectURL(new File([bytes], cleanName));
-              gameName = cleanName; core = found; break;
+    <script>
+        (function() {
+            const allowed = ['geceleriesen.com', 'www.geceleriesen.com'];
+            if (!allowed.includes(window.location.hostname)) {
+                document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;"><h1>Erişim Reddedildi</h1><p style="margin-top:8px;color:#94a3b8;">Bu platform yalnızca geceleriesen.com üzerinde çalışır.</p></div>';
+                throw new Error('Unauthorized domain');
             }
-          }
-        } catch (e) {}
-      }
-      if (!core) core = 'fbneo';
-      mountEmulator(gameUrl, gameName, core);
-    }
 
-    ['rom-input', 'rom-input-deck'].forEach(id => {
-      document.getElementById(id).addEventListener('change', e => {
-        if (e.target.files[0]) loadUserRom(e.target.files[0]);
-      });
-    });
+            const params = new URLSearchParams(window.location.search);
+            const overrideCore = params.get('core');
 
-    function startBuiltIn(mode) {
-      if (activeLoop) cancelAnimationFrame(activeLoop);
-      running = true;
-      beep(880, 0.12);
-      document.getElementById('menu-screen').classList.add('hidden');
-      const canvas = document.getElementById('arcade-canvas');
-      canvas.style.display = 'block';
-      const ctx = canvas.getContext('2d');
-      document.getElementById('st-sys').textContent = 'ARCADE SYSTEM';
+            fetch('/games.json?v=' + Date.now())
+                .then(res => res.json())
+                .then(data => {
+                    const games = Array.isArray(data) ? data : [data];
+                    const grid = document.getElementById('game-grid');
 
-      if (mode === 'fighter1p' || mode === 'fighter2p') {
-        const isTwoPlayer = mode === 'fighter2p';
-        document.getElementById('st-game').textContent = isTwoPlayer ? 'STREET BRAWLER (2P VS)' : 'STREET BRAWLER (1P)';
-        const p1 = { x: 140, y: 310, vy: 0, hp: 100, dir: 1, atk: 0, atkType: '', fbCd: 0 };
-        const p2 = { x: 460, y: 310, vy: 0, hp: 100, dir: -1, atk: 0, atkType: '', fbCd: 0, aiCd: 0 };
-        const fireballs = [];
-        let p1Wins = 0, p2Wins = 0, banner = 'ROUND 1 - FIGHT!', bannerTimer = 75;
+                    if (overrideCore && games.length > 0) {
+                        games[0].core = overrideCore;
+                        startGame(games[0], false);
+                        return;
+                    }
 
-        function resetRound(msg) {
-          p1.x = 140; p1.y = 310; p1.vy = 0; p1.hp = 100; p1.atk = 0; p1.fbCd = 0;
-          p2.x = 460; p2.y = 310; p2.vy = 0; p2.hp = 100; p2.atk = 0; p2.fbCd = 0;
-          fireballs.length = 0; banner = msg; bannerTimer = 85;
-        }
+                    games.forEach(game => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = `<div><span class="badge">${game.system}</span><div class="title">${game.title}</div></div><div class="play-btn">Oyna</div>`;
+                        card.onclick = () => startGame(game, false);
+                        grid.appendChild(card);
+                    });
+                });
 
-        function drawFighter(f, bodyCol, bandCol, fbCol) {
-          ctx.save(); ctx.translate(f.x + 20, f.y); ctx.scale(f.dir, 1);
-          ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-14, 52, 10, 38); ctx.fillRect(4, 52, 10, 38);
-          ctx.fillStyle = bodyCol; ctx.fillRect(-16, 18, 32, 36);
-          ctx.fillStyle = '#fed7aa'; ctx.fillRect(-11, 0, 22, 18);
-          ctx.fillStyle = bandCol; ctx.fillRect(-12, 3, 24, 5);
-          if (f.atk > 0) {
-            ctx.fillStyle = f.atkType === 'kick' ? '#facc15' : fbCol;
-            if (f.atkType === 'kick') ctx.fillRect(12, 54, 34, 11);
-            else ctx.fillRect(14, 24, 32, 10);
-          }
-          ctx.restore();
-        }
-
-        function fire(f, owner, color, freq) {
-          f.atk = 12; f.atkType = 'fire'; f.fbCd = 45;
-          fireballs.push({ x: f.x + (f.dir > 0 ? 42 : -14), y: f.y + 26, vx: f.dir * 8, owner, color });
-          beep(freq, 0.1, 'sawtooth');
-        }
-
-        function step() {
-          ctx.fillStyle = '#0d0b1e'; ctx.fillRect(0, 0, 640, 480);
-          ctx.fillStyle = '#1e193b'; ctx.fillRect(0, 120, 640, 280);
-          ctx.fillStyle = '#29224d'; ctx.fillRect(0, 400, 640, 80);
-          ctx.fillStyle = '#ff2a85'; ctx.fillRect(0, 398, 640, 4);
-
-          if (isTwoPlayer) {
-            if (keys['KeyA'] && p1.x > 20) p1.x -= 4.5;
-            if (keys['KeyD'] && p1.x < 580) p1.x += 4.5;
-            if (keys['KeyW'] && p1.y >= 310) { p1.vy = -13; beep(360, 0.06); }
-            if (p1.atk === 0) {
-              if (keys['KeyF']) { p1.atk = 14; p1.atkType = 'punch'; beep(540, 0.05); }
-              else if (keys['KeyG']) { p1.atk = 16; p1.atkType = 'kick'; beep(420, 0.06); }
-              else if (keys['KeyH'] && p1.fbCd === 0) fire(p1, 'p1', '#00f0ff', 780);
+            function detectCore(filename) {
+                const lower = filename.toLowerCase();
+                if (lower.endsWith('.zip')) return 'mame2003_plus';
+                if (lower.endsWith('.nes')) return 'fceumm';
+                if (lower.endsWith('.sfc') || lower.endsWith('.smc')) return 'snes9x';
+                if (lower.endsWith('.gen') || lower.endsWith('.md')) return 'genesis_plus_gx';
+                if (lower.endsWith('.a26')) return 'stella2014';
+                return 'vice_x64sc';
             }
-            if (keys['ArrowLeft'] && p2.x > 20) p2.x -= 4.5;
-            if (keys['ArrowRight'] && p2.x < 580) p2.x += 4.5;
-            if (keys['ArrowUp'] && p2.y >= 310) { p2.vy = -13; beep(380, 0.06); }
-            if (p2.atk === 0) {
-              if (keys['KeyZ']) { p2.atk = 14; p2.atkType = 'punch'; beep(500, 0.05); }
-              else if (keys['KeyX']) { p2.atk = 16; p2.atkType = 'kick'; beep(390, 0.06); }
-              else if (keys['Space'] && p2.fbCd === 0) fire(p2, 'p2', '#ff2a85', 720);
+
+            function handleUserFile(file) {
+                if (!file) return;
+                const selected = document.getElementById('core-select').value;
+                const core = selected === 'auto' ? detectCore(file.name) : selected;
+                const blobUrl = URL.createObjectURL(file);
+                startGame({ title: file.name, core: core, url: blobUrl }, true);
             }
-          } else {
-            if (keys['ArrowLeft'] && p1.x > 20) p1.x -= 4.5;
-            if (keys['ArrowRight'] && p1.x < 580) p1.x += 4.5;
-            if (keys['ArrowUp'] && p1.y >= 310) { p1.vy = -13; beep(360, 0.06); }
-            if (p1.atk === 0) {
-              if (keys['KeyZ']) { p1.atk = 14; p1.atkType = 'punch'; beep(540, 0.05); }
-              else if (keys['KeyX']) { p1.atk = 16; p1.atkType = 'kick'; beep(420, 0.06); }
-              else if (keys['Space'] && p1.fbCd === 0) fire(p1, 'p1', '#00f0ff', 780);
-            }
-            const distCpu = Math.abs(p2.x - p1.x);
-            if (distCpu > 62) p2.x += p2.dir * 2.6;
-            else if (p2.aiCd === 0 && p2.atk === 0) {
-              p2.atk = 15; p2.atkType = Math.random() > 0.5 ? 'punch' : 'kick'; p2.aiCd = 34; beep(320, 0.05);
-            }
-            if (p2.aiCd > 0) p2.aiCd--;
-          }
 
-          [p1, p2].forEach(f => {
-            f.y += f.vy;
-            if (f.y < 310) f.vy += 0.75; else { f.y = 310; f.vy = 0; }
-            if (f.atk > 0) f.atk--;
-            if (f.fbCd > 0) f.fbCd--;
-          });
-          p1.dir = p2.x >= p1.x ? 1 : -1;
-          p2.dir = p1.x >= p2.x ? 1 : -1;
+            const romInput = document.getElementById('rom-input');
+            const dropZone = document.getElementById('drop-zone');
+            romInput.addEventListener('change', e => handleUserFile(e.target.files[0]));
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                handleUserFile(e.dataTransfer.files[0]);
+            });
 
-          const dist = Math.abs(p2.x - p1.x);
-          if (p1.atk === 10 && p1.atkType !== 'fire' && dist < 68 && Math.abs(p1.y - p2.y) < 45) {
-            p2.hp = Math.max(0, p2.hp - (p1.atkType === 'kick' ? 12 : 9));
-            p2.x = Math.min(580, Math.max(20, p2.x + p1.dir * 18)); beep(180, 0.09, 'sawtooth');
-          }
-          if (p2.atk === 10 && p2.atkType !== 'fire' && dist < 68 && Math.abs(p1.y - p2.y) < 45) {
-            p1.hp = Math.max(0, p1.hp - (p2.atkType === 'kick' ? 12 : 9));
-            p1.x = Math.min(580, Math.max(20, p1.x + p2.dir * 18)); beep(140, 0.09, 'sawtooth');
-          }
+            window.currentCore = 'mame2003_plus';
+            window.startGame = function(game, isBlob) {
+                window.currentCore = game.core;
+                document.getElementById('lobby').style.display = 'none';
+                document.getElementById('player-wrap').style.display = 'block';
 
-          for (let i = fireballs.length - 1; i >= 0; i--) {
-            const fb = fireballs[i];
-            fb.x += fb.vx; ctx.fillStyle = fb.color;
-            ctx.beginPath(); ctx.arc(fb.x, fb.y, 10, 0, Math.PI * 2); ctx.fill();
-            if (fb.owner === 'p1' && Math.abs(fb.x - (p2.x + 20)) < 26 && Math.abs(fb.y - (p2.y + 40)) < 45) {
-              p2.hp = Math.max(0, p2.hp - 14); fireballs.splice(i, 1); beep(200, 0.12, 'sawtooth');
-            } else if (fb.owner === 'p2' && Math.abs(fb.x - (p1.x + 20)) < 26 && Math.abs(fb.y - (p1.y + 40)) < 45) {
-              p1.hp = Math.max(0, p1.hp - 14); fireballs.splice(i, 1); beep(170, 0.12, 'sawtooth');
-            } else if (fb.x < -20 || fb.x > 660) {
-              fireballs.splice(i, 1);
-            }
-          }
+                if (!isBlob && (game.core === 'mame2003_plus' || game.core === 'fbneo')) {
+                    document.getElementById('switch-core-btn').style.display = 'inline-block';
+                }
 
-          drawFighter(p1, '#ffffff', '#ff2a85', '#00f0ff');
-          drawFighter(p2, '#ef4444', '#facc15', '#ff2a85');
+                window.EJS_player = '#game';
+                window.EJS_core = game.core;
+                window.EJS_gameName = game.title;
+                window.EJS_color = '#0ea5e9';
+                window.EJS_startOnLoaded = true;
+                window.EJS_threads = false;
+                window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+                window.EJS_gameUrl = isBlob ? game.url : (window.location.origin + game.url);
 
-          ctx.fillStyle = '#334155'; ctx.fillRect(24, 24, 240, 18); ctx.fillRect(376, 24, 240, 18);
-          ctx.fillStyle = '#39ff14'; ctx.fillRect(24, 24, 2.4 * p1.hp, 18);
-          ctx.fillStyle = '#ffb000'; ctx.fillRect(376 + (240 - 2.4 * p2.hp), 24, 2.4 * p2.hp, 18);
-          ctx.font = '9px "Press Start 2P", monospace'; ctx.fillStyle = '#fff';
-          ctx.fillText('P1 WINS:' + p1Wins, 24, 58);
-          ctx.fillText((isTwoPlayer ? 'P2 WINS:' : 'CPU WINS:') + p2Wins, 495, 58);
+                const script = document.createElement('script');
+                script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+                document.body.appendChild(script);
+            };
 
-          if (bannerTimer > 0) {
-            bannerTimer--; ctx.fillStyle = '#ffb000'; ctx.font = '16px "Press Start 2P", monospace';
-            ctx.fillText(banner, 155, 210);
-          }
-          if (p2.hp <= 0) { p1Wins++; beep(880, 0.25); resetRound('P1 WINS! ROUND ' + (p1Wins + p2Wins + 1)); }
-          else if (p1.hp <= 0) { p2Wins++; beep(140, 0.3, 'sawtooth'); resetRound((isTwoPlayer ? 'P2' : 'CPU') + ' WINS! ROUND ' + (p1Wins + p2Wins + 1)); }
-          activeLoop = requestAnimationFrame(step);
-        }
-        step();
-      }
-
-      if (mode === 'breaker') {
-        document.getElementById('st-game').textContent = 'NEON BREAKER';
-        const PW = 110;
-        let px = 265, bx = 320, by = 360, vx = 4, vy = -4, score = 0, lives = 3, level = 1;
-        const colors = ['#ff2a85', '#ffb000', '#00f0ff', '#39ff14', '#a855f7'];
-        const bricks = [];
-        for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) bricks.push({ x: 32 + c * 73, y: 58 + r * 24, w: 65, h: 15, alive: true, color: colors[r] });
-
-        function step() {
-          ctx.fillStyle = '#05040d'; ctx.fillRect(0, 0, 640, 480);
-          if ((keys['ArrowLeft'] || keys['KeyA']) && px > 8) px -= 7;
-          if ((keys['ArrowRight'] || keys['KeyD']) && px < 632 - PW) px += 7;
-          bx += vx; by += vy;
-          if (bx < 8) { bx = 8; vx = Math.abs(vx); beep(300, 0.04); }
-          if (bx > 632) { bx = 632; vx = -Math.abs(vx); beep(300, 0.04); }
-          if (by < 8) { by = 8; vy = Math.abs(vy); beep(300, 0.04); }
-          if (vy > 0 && by > 440 && by < 456 && bx > px && bx < px + PW) {
-            vy = -Math.abs(vy); vx = ((bx - (px + PW / 2)) / (PW / 2)) * 5.5; beep(480, 0.06);
-          }
-          if (by > 485) {
-            lives--; beep(140, 0.25, 'sawtooth');
-            if (lives <= 0) { score = 0; lives = 3; level = 1; bricks.forEach(b => b.alive = true); }
-            bx = 320; by = 350; vx = 4; vy = -4;
-          }
-          let rem = 0;
-          bricks.forEach(b => {
-            if (!b.alive) return;
-            rem++;
-            if (bx > b.x && bx < b.x + b.w && by > b.y && by < b.y + b.h) {
-              b.alive = false; vy = -vy; score += 100; beep(720, 0.06); return;
-            }
-            ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h);
-          });
-          if (rem === 0) {
-            level++; bricks.forEach(b => b.alive = true);
-            bx = 320; by = 350; vx = 4; vy = -Math.min(7, 4 + level * 0.5);
-            beep(880, 0.25);
-          }
-
-          // raket
-          ctx.fillStyle = '#00f0ff'; ctx.fillRect(px, 444, PW, 12);
-          // top
-          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill();
-          // HUD
-          ctx.font = '10px "Press Start 2P", monospace'; ctx.fillStyle = '#ffb000';
-          ctx.fillText('SKOR:' + score, 16, 28);
-          ctx.fillText('LV:' + level, 290, 28);
-          ctx.fillText('CAN:' + lives, 520, 28);
-          activeLoop = requestAnimationFrame(step);
-        }
-        step();
-      }
-    }
-  </script>
+            window.switchCore = function() {
+                const next = window.currentCore === 'mame2003_plus' ? 'fbneo' : 'mame2003_plus';
+                window.location.href = '?core=' + next;
+            };
+        })();
+    </script>
 </body>
 </html>
