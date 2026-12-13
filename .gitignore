@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+*.bak
+# Telifli oyun dosyalari GitHub'a girmesin; sadece yerelden deploy edilir
+FINFIGHT*.zip
+FINFIGHT*.D64
+*.d64
+*.D64
